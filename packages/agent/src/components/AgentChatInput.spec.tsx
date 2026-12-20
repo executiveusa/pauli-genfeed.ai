@@ -104,6 +104,61 @@ describe('AgentChatInput', () => {
     expect(screen.getByTestId('agent-chat-input-shell')).toBeTruthy();
   });
 
+  it('seeds an editable campaign brief without sending it', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn((content: string) => Boolean(content));
+    render(<AgentChatInput onSend={onSend} showCampaignBrief />);
+
+    const starter = await screen.findByRole('button', { name: 'Plan my week' });
+    await user.click(starter);
+
+    const editor = await screen.findByRole('textbox', {
+      name: 'Conversation prompt',
+    });
+    expect(editor).toHaveTextContent('Help me plan one week of social content.');
+    expect(onSend).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('button', { name: 'Plan my week' }),
+    ).not.toBeInTheDocument();
+
+    await user.type(editor, '{Enter}');
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(onSend.mock.calls[0]?.[0]).toContain('Help me plan one week');
+  });
+
+  it('offers typed starters without microphone support', async () => {
+    render(<AgentChatInput onSend={vi.fn()} showCampaignBrief />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Learn my brand' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Speak brief' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not show campaign starters for other hosts, a running agent, or a disabled composer', async () => {
+    const { rerender } = render(<AgentChatInput onSend={vi.fn()} />);
+    expect(
+      screen.queryByRole('region', { name: 'Campaign brief starters' }),
+    ).not.toBeInTheDocument();
+
+    rerender(<AgentChatInput onSend={vi.fn()} showCampaignBrief density="dock" />);
+    expect(
+      screen.queryByRole('region', { name: 'Campaign brief starters' }),
+    ).not.toBeInTheDocument();
+
+    rerender(<AgentChatInput onSend={vi.fn()} showCampaignBrief showStop />);
+    expect(
+      screen.queryByRole('region', { name: 'Campaign brief starters' }),
+    ).not.toBeInTheDocument();
+
+    rerender(<AgentChatInput onSend={vi.fn()} showCampaignBrief disabled />);
+    expect(
+      screen.queryByRole('region', { name: 'Campaign brief starters' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('hides the agent-only toolbar controls when the host is not an Agent conversation', () => {
     render(<AgentChatInput isAgentControlsHidden onSend={vi.fn()} />);
 
