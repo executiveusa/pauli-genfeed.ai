@@ -148,12 +148,11 @@ export function AgentChatEmptyState({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Centered on the whole content area (not just the space above the
-          composer); the cap keeps a tall block scrolling clear of the bar. */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 md:px-6">
+      {/* Keep the hero in flow so the expanded campaign composer cannot cover it. */}
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden px-4 py-2 md:px-6">
         <div
           className={cn(
-            'pointer-events-auto flex max-h-[calc(100%-10rem)] w-full max-w-2xl flex-col items-center gap-5 overflow-y-auto',
+            'flex max-h-full w-full max-w-2xl flex-col items-center gap-5 overflow-y-auto',
             isWideLayout && 'md:max-w-3xl',
           )}
         >
@@ -202,6 +201,7 @@ export function AgentChatEmptyState({
               onStop={onStop}
               placeholder={placeholder}
               removeAttachment={removeAttachment}
+              showCampaignBrief
               showStop={isRunActive}
               willQueueFollowUp={isBusy}
               creditsAvailable={creditsAvailable}

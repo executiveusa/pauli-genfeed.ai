@@ -1,6 +1,7 @@
 import { AgentChatInputAttachmentTray } from '@genfeedai/agent/components/AgentChatInputAttachmentTray';
 import { AgentChatInputStyles } from '@genfeedai/agent/components/AgentChatInputStyles';
 import { AgentChatInputToolbar } from '@genfeedai/agent/components/AgentChatInputToolbar';
+import { CampaignBriefLauncher } from '@genfeedai/agent/components/CampaignBriefLauncher';
 import { ContentLibraryPicker } from '@genfeedai/agent/components/ContentLibraryPicker';
 import { useAgentChatInput } from '@genfeedai/agent/components/useAgentChatInput';
 import type {
@@ -8,6 +9,11 @@ import type {
   ConversationComposerSendOptions,
 } from '@genfeedai/agent/models/conversation-composer.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
+import {
+  type CampaignBriefId,
+  canShowCampaignBrief,
+  getCampaignBrief,
+} from '@genfeedai/agent/utils/campaign-brief.util';
 import {
   AgentGenerationMode,
   AgentThreadMode,
@@ -62,6 +68,8 @@ interface AgentChatInputProps {
    * the Library reference picker. Send, voice and the editor stay the same.
    */
   isAgentControlsHidden?: boolean;
+  /** Opt-in for the new-thread campaign starter, not other composer hosts. */
+  showCampaignBrief?: boolean;
   onAgentModeChange?: (mode: AgentThreadMode) => void;
   onSend: (
     content: string,
@@ -119,6 +127,7 @@ function mapAttachmentToTrayAsset(
 export function AgentChatInput({
   agentMode = AgentThreadMode.MANUAL,
   isAgentControlsHidden = false,
+  showCampaignBrief = false,
   onAgentModeChange = () => {},
   onSend,
   onPromoteQueuedFollowUp,
@@ -211,6 +220,46 @@ export function AgentChatInput({
       ),
     [attachments],
   );
+  const showBrief = canShowCampaignBrief({
+    enabled: showCampaignBrief,
+    manual: agentMode === AgentThreadMode.MANUAL,
+    defaultDensity: density === 'default',
+    editorReady: Boolean(editor),
+    empty: isEmptyComposer && !hasAttachments && references.length === 0,
+    blocked: Boolean(
+      disabled ||
+        isAgentControlsHidden ||
+        isResting ||
+        showStop ||
+        hasQueuedFollowUps ||
+        willQueueFollowUp ||
+        isListening ||
+        isTranscribing ||
+        isUploading ||
+        isDragActive,
+    ),
+  });
+  const canSpeakBrief = Boolean(apiService) && canUseVoiceInput;
+  const handleSelectBrief = (id: CampaignBriefId) => {
+    if (!showBrief || !editor?.isEmpty) {
+      return;
+    }
+    const prompt = getCampaignBrief(id);
+    if (!prompt) {
+      return;
+    }
+    // JSON content keeps the text literal and does not interpret HTML.
+    editor.commands.setContent({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: prompt }] }],
+    });
+    editor.commands.focus('end');
+  };
+  const handleSpeakBrief = () => {
+    if (showBrief && canSpeakBrief && editor?.isEmpty) {
+      startListening();
+    }
+  };
   const handleToolbarSend = useCallback(() => {
     void handleSend();
   }, [handleSend]);
@@ -234,6 +283,14 @@ export function AgentChatInput({
       {...dragHandlers}
     >
       <AgentChatInputStyles />
+
+      {showBrief ? (
+        <CampaignBriefLauncher
+          canUseVoice={canSpeakBrief}
+          onSelect={handleSelectBrief}
+          onSpeak={handleSpeakBrief}
+        />
+      ) : null}
 
       {actionFeedback ? (
         <div
